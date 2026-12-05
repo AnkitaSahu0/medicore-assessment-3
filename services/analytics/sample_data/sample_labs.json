@@ -1,0 +1,35 @@
+{
+  "records": [
+    {
+      "record_id": "SYN-LAB-001",
+      "patient_ref": "MRN-2026-100421",
+      "test_code": "LIPID",
+      "value": 176,
+      "unit": "mg/dL",
+      "reference_low": 120,
+      "reference_high": 200,
+      "ordered_at": "2026-12-04T09:00:00Z",
+      "verified_at": "2026-12-04T09:42:00Z"
+    },
+    {
+      "record_id": "SYN-LAB-002",
+      "patient_ref": "MRN-2026-100422",
+      "test_code": "HBA1C",
+      "value": 6.9,
+      "unit": "%",
+      "reference_low": 4.0,
+      "reference_high": 5.6,
+      "ordered_at": "2026-12-04T10:15:00Z",
+      "verified_at": "2026-12-04T11:05:00Z"
+    },
+    {
+      "record_id": "SYN-LAB-003-MALFORMED",
+      "patient_ref": "MRN-2026-100423",
+      "test_code": "GLU",
+      "value": "missing",
+      "unit": "invalid_unit",
+      "reference_low": 110,
+      "reference_high": 70
+    }
+  ]
+}

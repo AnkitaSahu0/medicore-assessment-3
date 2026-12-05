@@ -1,0 +1,399 @@
+openapi: 3.1.0
+info:
+  title: MediCore Hospital & Patient Care Platform API
+  version: 1.0.0
+  description: |
+    REST API for synthetic hospital operations: authentication, RBAC, patient registration,
+    consent management, provider schedules, conflict-safe appointment booking, clinical encounters,
+    prescriptions, laboratory orders/results, billing, audit logs, and HL7 FHIR R4 exchange.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local Development API
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: APPOINTMENT_CONFLICT
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+        requestId:
+          type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    RegisterPatientRequest:
+      type: object
+      required: [email, password, firstName, lastName, dateOfBirth, gender, phone, address, emergencyContactName, emergencyContactPhone]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        firstName: { type: string }
+        lastName: { type: string }
+        dateOfBirth: { type: string, format: date }
+        gender: { type: string, enum: [female, male, non_binary, prefer_not_to_say] }
+        bloodGroup: { type: string }
+        phone: { type: string }
+        address: { type: string }
+        emergencyContactName: { type: string }
+        emergencyContactPhone: { type: string }
+        allergies: { type: string }
+        insuranceProvider: { type: string }
+        insurancePolicyNo: { type: string }
+    CreateAppointmentRequest:
+      type: object
+      required: [patientId, providerId, startsAt, reason]
+      properties:
+        patientId: { type: string, format: uuid }
+        providerId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        timezone: { type: string, example: UTC }
+        reason: { type: string }
+        idempotencyKey: { type: string }
+    ConsentUpdateRequest:
+      type: object
+      required: [scope, status, purpose]
+      properties:
+        scope: { type: string, enum: [clinical_records, lab_results, prescriptions, fhir_exchange, billing_details] }
+        status: { type: string, enum: [granted, revoked] }
+        purpose: { type: string }
+paths:
+  /auth/register:
+    post:
+      summary: Self-register a new patient account
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterPatientRequest'
+      responses:
+        '201':
+          description: Patient registered and session issued
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/login:
+    post:
+      summary: Authenticate user and issue JWT access + refresh tokens
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated user & tokens
+        '401':
+          description: Invalid credentials
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token and issue a fresh access token
+      tags: [Authentication]
+      responses:
+        '200': { description: New tokens issued }
+        '401': { description: Revoked or expired refresh token }
+  /auth/logout:
+    post:
+      summary: Revoke refresh token and clear auth cookies
+      tags: [Authentication]
+      responses:
+        '200': { description: Logged out }
+  /departments:
+    get:
+      summary: List active hospital departments
+      tags: [Directory]
+      responses:
+        '200': { description: List of departments }
+  /providers:
+    get:
+      summary: List clinical providers and weekly availability schedules
+      tags: [Directory]
+      responses:
+        '200': { description: List of providers with schedules }
+  /patients:
+    get:
+      summary: List patients (least-privilege role projection)
+      tags: [Patients]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Paginated patient list }
+    post:
+      summary: Register patient by receptionist or admin
+      tags: [Patients]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Patient created }
+  /patients/{id}:
+    get:
+      summary: Get patient record (IDOR & consent enforced)
+      tags: [Patients]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Patient record }
+        '403': { description: Forbidden or consent missing }
+  /patients/{id}/consents:
+    get:
+      summary: List patient consent history
+      tags: [Consent]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Consent records }
+    post:
+      summary: Grant or revoke a patient consent scope
+      tags: [Consent]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentUpdateRequest'
+      responses:
+        '201': { description: Consent recorded }
+  /appointments/availability:
+    get:
+      summary: Query open appointment slots for a provider and date
+      tags: [Appointments]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: providerId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: Slot availability list }
+  /appointments:
+    get:
+      summary: List appointments scoped by caller role
+      tags: [Appointments]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Appointment list }
+    post:
+      summary: Book appointment with atomic overlap lock and idempotency
+      tags: [Appointments]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAppointmentRequest'
+      responses:
+        '201': { description: Appointment booked }
+        '409': { description: Overlapping doctor appointment or outside schedule }
+  /appointments/{id}/status:
+    patch:
+      summary: Transition appointment status (auto-offers waitlist slot on cancellation)
+      tags: [Appointments]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Updated appointment }
+  /encounters:
+    get:
+      summary: List clinical encounters (doctor/nurse/patient/admin)
+      tags: [Encounters]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Encounters list }
+    post:
+      summary: Start clinical encounter
+      tags: [Encounters]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Encounter created }
+  /encounters/{id}/triage:
+    patch:
+      summary: Record nurse triage vitals and transition to triaged
+      tags: [Encounters]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Triage saved }
+  /encounters/{id}/clinical:
+    patch:
+      summary: Update consultation notes and encounter status
+      tags: [Encounters]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Encounter updated }
+  /encounters/{id}/diagnoses:
+    post:
+      summary: Record ICD-10 diagnosis on an encounter
+      tags: [Encounters]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201': { description: Diagnosis added }
+  /prescriptions:
+    get:
+      summary: List prescriptions
+      tags: [Prescriptions]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Prescriptions list }
+    post:
+      summary: Create draft or signed prescription
+      tags: [Prescriptions]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Prescription created }
+  /prescriptions/{id}/transition:
+    patch:
+      summary: Controlled transition (draft -> signed -> dispensed)
+      tags: [Prescriptions]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Prescription transitioned }
+        '409': { description: Invalid workflow transition }
+  /labs/orders:
+    get:
+      summary: List lab orders and verified results
+      tags: [Laboratory]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Lab orders list }
+    post:
+      summary: Place a laboratory order
+      tags: [Laboratory]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Lab order created }
+  /labs/orders/{id}/results:
+    post:
+      summary: Submit and verify lab result (enforces strict patient match)
+      tags: [Laboratory]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201': { description: Result recorded }
+        '400': { description: Patient mismatch or invalid reference bounds }
+  /billing/invoices:
+    get:
+      summary: List patient invoices
+      tags: [Billing]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Invoices list }
+    post:
+      summary: Issue itemized invoice in transaction
+      tags: [Billing]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Invoice issued }
+  /billing/invoices/{id}/payments:
+    post:
+      summary: Record idempotent payment against invoice
+      tags: [Billing]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201': { description: Payment applied }
+  /fhir/Patient/{id}:
+    get:
+      summary: Export HL7 FHIR R4 Patient resource (requires fhir_exchange consent)
+      tags: [FHIR]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: FHIR R4 Patient JSON }
+        '403': { description: Missing fhir_exchange consent }
+  /fhir/exchange/sync:
+    post:
+      summary: Execute idempotent outbound/inbound FHIR R4 sync
+      tags: [FHIR]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Sync logged }
+  /admin/audit-logs:
+    get:
+      summary: Query immutable audit logs (admin only)
+      tags: [Administration]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Audit log entries }

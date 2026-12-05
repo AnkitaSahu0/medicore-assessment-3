@@ -1,0 +1,81 @@
+{
+  "info": {
+    "name": "MediCore Hospital API v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Postman collection for MediCore authentication, patients, consents, appointments, encounters, labs, billing, and FHIR R4 exchange."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "patientId", "value": "" },
+    { "key": "providerId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"doctor@medicore.hospital\",\n  \"password\": \"<SEED_DEFAULT_PASSWORD>\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Directory - Departments",
+      "request": { "method": "GET", "url": "{{baseUrl}}/departments" }
+    },
+    {
+      "name": "Directory - Providers",
+      "request": { "method": "GET", "url": "{{baseUrl}}/providers" }
+    },
+    {
+      "name": "Patients - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/patients"
+      }
+    },
+    {
+      "name": "Consent - Update Scope",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/patients/{{patientId}}/consents",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"scope\": \"fhir_exchange\",\n  \"status\": \"granted\",\n  \"purpose\": \"Interoperability consent\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Appointments - Book Slot",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/appointments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"providerId\": \"{{providerId}}\",\n  \"startsAt\": \"2026-12-10T10:00:00Z\",\n  \"reason\": \"Routine cardiology consultation\",\n  \"idempotencyKey\": \"postman-appt-001\"\n}"
+        }
+      }
+    },
+    {
+      "name": "FHIR R4 - Export Patient",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/fhir/Patient/{{patientId}}"
+      }
+    }
+  ]
+}

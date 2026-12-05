@@ -1,0 +1,12 @@
+# MediCore Clinical Change Governance (Assessment 10)
+# Changes to access control, database migrations, or clinical modules require dual sign-off.
+
+* @medicore-platform-maintainers
+/apps/api/src/db/migrations/ @medicore-db-reviewers @medicore-security-lead
+/apps/api/src/services/authorization.service.ts @medicore-security-lead
+/apps/api/src/middleware/auth.ts @medicore-security-lead
+/apps/api/src/modules/patients/ @medicore-clinical-lead @medicore-security-lead
+/apps/api/src/modules/encounters/ @medicore-clinical-lead
+/apps/api/src/modules/prescriptions/ @medicore-clinical-lead
+/apps/api/src/modules/labs/ @medicore-clinical-lead
+/apps/api/src/modules/fhir/ @medicore-interop-lead @medicore-security-lead
