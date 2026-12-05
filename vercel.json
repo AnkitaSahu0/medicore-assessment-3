@@ -8,6 +8,11 @@
       "root": "apps/api",
       "framework": "express",
       "entrypoint": "src/index.ts",
+      "functions": {
+        "src/index.ts": {
+          "includeFiles": "src/{db/migrations/**,docs/**}"
+        }
+      },
       "bindings": [
         {
           "type": "service",

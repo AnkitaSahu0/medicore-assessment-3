@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -22,8 +21,6 @@ import { labsRouter } from './modules/labs/labs.routes.js';
 import { billingRouter } from './modules/billing/billing.routes.js';
 import { fhirRouter } from './modules/fhir/fhir.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export function createApp() {
   const app = express();

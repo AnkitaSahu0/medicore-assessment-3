@@ -1,14 +1,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { DataType, newDb } from 'pg-mem';
 import { drizzle as drizzlePg, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema.js';
 import { env } from '../config/env.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export type Database = NodePgDatabase<typeof schema>;
 
@@ -143,9 +140,16 @@ export function setDbContext(ctx: DbContext): void {
 }
 
 export async function runMigrations(ctx: DbContext): Promise<void> {
-  const distMigrations = path.resolve(__dirname, './migrations');
-  const srcMigrations = path.resolve(__dirname, '../../src/db/migrations');
-  const migrationsDir = fs.existsSync(distMigrations) ? distMigrations : srcMigrations;
+  const candidates = [
+    path.resolve(__dirname, './migrations'),
+    path.resolve(__dirname, '../../src/db/migrations'),
+    path.resolve(process.cwd(), 'src/db/migrations'),
+    path.resolve(process.cwd(), 'apps/api/src/db/migrations'),
+  ];
+  const migrationsDir = candidates.find((p) => fs.existsSync(p));
+  if (!migrationsDir) {
+    throw new Error(`Migrations directory not found. Checked: ${candidates.join(', ')}`);
+  }
   const files = fs
     .readdirSync(migrationsDir)
     .filter((f) => f.endsWith('.sql'))
