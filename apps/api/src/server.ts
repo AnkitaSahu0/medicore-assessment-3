@@ -1,4 +1,4 @@
-import { createApp } from './app.js';
+import { createApp } from './createApp.js';
 import { env } from './config/env.js';
 import { createDbContext, runMigrations, setDbContext } from './db/index.js';
 import { seedDatabase } from './db/seed.js';

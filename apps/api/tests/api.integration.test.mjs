@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import { createApp } from '../dist/app.js';
+import { createApp } from '../dist/createApp.js';
 import { createDbContext, runMigrations, setDbContext } from '../dist/db/index.js';
 import { seedDatabase } from '../dist/db/seed.js';
 import { env } from '../dist/config/env.js';
